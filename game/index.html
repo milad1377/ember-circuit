@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Circuit — Volcanic Grand Prix</title>
+<link rel="icon" href="./favicon.ico">
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #17100c; }
+  body { font-family: "Segoe UI", Verdana, Geneva, sans-serif; color: #fff; }
+  #game { position: fixed; inset: 0; display: block; }
+
+  .hud { position: fixed; z-index: 5; pointer-events: none; user-select: none;
+         text-shadow: 0 2px 6px rgba(0,0,0,.85); }
+  .panel { background: rgba(12, 8, 6, .62); border: 1px solid rgba(255, 170, 60, .35);
+           border-radius: 10px; padding: 8px 14px; backdrop-filter: blur(2px); }
+
+  #posBox { top: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #posBig { font-size: 44px; font-weight: 900; line-height: 1; color: #ffb340; letter-spacing: 1px; }
+  #posBig small { font-size: 20px; color: #ffe9c4; }
+  #lapLine { font-size: 19px; font-weight: 800; letter-spacing: 2px; color: #fff; margin-top: 2px; }
+  #lapLine .final { color: #ff5a3c; }
+
+  #speedBox { top: 14px; right: 16px; text-align: right; min-width: 150px; }
+  #speedNum { font-size: 52px; font-weight: 900; line-height: .95; color: #fff; }
+  #speedUnit { font-size: 15px; font-weight: 700; color: #ffb340; letter-spacing: 2px; }
+  #gearLine { font-size: 14px; color: #ffd9a0; font-weight: 700; margin-top: 2px; }
+
+  #timeBox { top: 14px; left: 16px; font-size: 15px; font-weight: 700; line-height: 1.55; }
+  #timeBox b { color: #ffb340; }
+  #timeBox .lbl { color: #cbb59a; font-weight: 600; }
+
+  #mapBox { left: 16px; bottom: 16px; padding: 6px; }
+  #mapBox canvas { display: block; border-radius: 6px; }
+  #mapTitle { font-size: 11px; letter-spacing: 2px; color: #ffb340; font-weight: 800;
+              text-align: center; padding-bottom: 4px; }
+
+  #banner { top: 34%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  #bannerText { font-size: 64px; font-weight: 900; letter-spacing: 4px; color: #fff; }
+  #bannerSub { font-size: 22px; font-weight: 800; color: #ffb340; letter-spacing: 3px; margin-top: 6px; }
+  #lights { display: flex; gap: 14px; justify-content: center; margin-top: 10px; }
+  .light { width: 46px; height: 46px; border-radius: 50%; background: #2a1a12;
+           border: 3px solid #000; box-shadow: inset 0 0 12px #000; }
+  .light.on { background: radial-gradient(circle at 35% 35%, #ff8a7a, #e62000 60%, #7a0d00);
+              box-shadow: 0 0 26px rgba(255, 60, 20, .9); }
+  .light.go { background: radial-gradient(circle at 35% 35%, #b6ffb0, #1fae2e 60%, #065a12);
+              box-shadow: 0 0 26px rgba(60, 255, 90, .9); }
+
+  #hint { right: 16px; bottom: 16px; font-size: 13px; font-weight: 600; color: #e8d5b8;
+          text-align: right; line-height: 1.6; }
+  #hint b { color: #ffb340; }
+  #muteBtn { pointer-events: auto; cursor: pointer; margin-top: 4px; display: inline-block;
+             background: rgba(255, 179, 64, .18); border: 1px solid #ffb340; color: #ffb340;
+             border-radius: 6px; padding: 3px 10px; font-weight: 800; font-size: 13px; }
+
+  #menu { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+          justify-content: center; background: rgba(10, 5, 3, .55); }
+  #menuCard { width: 640px; max-width: 94vw; max-height: 94vh; overflow: auto; text-align: center;
+              background: linear-gradient(160deg, #2b1408, #160b06 70%);
+              border: 2px solid #ff8a2a; border-radius: 18px; padding: 26px 30px 22px;
+              box-shadow: 0 0 60px rgba(255, 110, 20, .35); }
+  #menuCard h1 { font-size: 52px; font-weight: 900; letter-spacing: 3px; color: #ffb340;
+                 text-shadow: 0 0 24px rgba(255, 120, 20, .65); line-height: 1; }
+  #menuCard h1 span { color: #ff5a3c; }
+  #menuCard h2 { font-size: 15px; letter-spacing: 5px; color: #ffe9c4; font-weight: 700; margin: 8px 0 18px; }
+  .pickRow { display: flex; gap: 10px; justify-content: center; margin: 6px 0 14px; flex-wrap: wrap; }
+  .pick { cursor: pointer; border: 2px solid #5a3a20; background: #241408; color: #ffe9c4;
+          border-radius: 10px; padding: 10px 12px; width: 178px; text-align: left; }
+  .pick:hover { border-color: #ffb340; }
+  .pick.sel { border-color: #ffb340; background: #3d220c; box-shadow: 0 0 14px rgba(255, 179, 64, .45); }
+  .pick .nm { font-size: 16px; font-weight: 900; color: #fff; }
+  .pick .ds { font-size: 12px; line-height: 1.45; color: #d8bf9e; margin-top: 3px; }
+  .pick .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+              vertical-align: -2px; margin-right: 6px; border: 1px solid #000; }
+  .secLabel { font-size: 12px; letter-spacing: 3px; color: #ffb340; font-weight: 800; margin-top: 10px; }
+  #startBtn { cursor: pointer; margin-top: 8px; font-size: 24px; font-weight: 900; letter-spacing: 2px;
+              color: #1c0e04; background: linear-gradient(180deg, #ffd166, #ff8a2a);
+              border: none; border-radius: 12px; padding: 13px 46px;
+              box-shadow: 0 4px 0 #a34d00, 0 0 26px rgba(255, 140, 40, .5); }
+  #startBtn:hover { filter: brightness(1.08); }
+  #startBtn:active { transform: translateY(2px); box-shadow: 0 2px 0 #a34d00; }
+  #controls { font-size: 13px; color: #d8bf9e; line-height: 1.7; margin-top: 14px; }
+  #controls b { color: #fff; }
+
+  #results { position: fixed; inset: 0; z-index: 10; display: none; align-items: center;
+             justify-content: center; background: rgba(10, 5, 3, .55); }
+  #resultsCard { width: 520px; max-width: 94vw; text-align: center;
+                 background: linear-gradient(160deg, #2b1408, #160b06 70%);
+                 border: 2px solid #ffb340; border-radius: 18px; padding: 26px 30px;
+                 box-shadow: 0 0 60px rgba(255, 179, 64, .35); }
+  #resultsTitle { font-size: 40px; font-weight: 900; color: #ffb340; letter-spacing: 2px; }
+  #resultsSub { font-size: 16px; color: #ffe9c4; margin: 6px 0 14px; font-weight: 700; }
+  #standings { text-align: left; margin: 0 auto 16px; width: 420px; max-width: 90%; }
+  #standings .row { display: flex; justify-content: space-between; padding: 7px 12px;
+                    border-radius: 8px; font-size: 16px; font-weight: 700; }
+  #standings .row.me { background: rgba(255, 179, 64, .22); color: #ffd166; }
+  #standings .row .gap { color: #cbb59a; font-weight: 600; }
+  #againBtn { cursor: pointer; font-size: 20px; font-weight: 900; letter-spacing: 1px;
+              color: #1c0e04; background: linear-gradient(180deg, #ffd166, #ff8a2a);
+              border: none; border-radius: 12px; padding: 12px 38px;
+              box-shadow: 0 4px 0 #a34d00; }
+  #againBtn:active { transform: translateY(2px); box-shadow: 0 2px 0 #a34d00; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800"></canvas>
+
+<div id="timeBox" class="hud panel hidden">
+  <span class="lbl">TIME</span> <b id="raceTime">0:00.00</b><br>
+  <span class="lbl">LAST LAP</span> <b id="lastLap">—</b><br>
+  <span class="lbl">BEST LAP</span> <b id="bestLap">—</b>
+</div>
+
+<div id="posBox" class="hud hidden">
+  <div id="posBig">6<small>th</small></div>
+  <div id="lapLine">LAP 1/3</div>
+</div>
+
+<div id="speedBox" class="hud panel hidden">
+  <div id="speedNum">0</div>
+  <div id="speedUnit">KM/H</div>
+  <div id="gearLine">DRIFT ×<span id="driftScore">0</span></div>
+</div>
+
+<div id="mapBox" class="hud panel hidden">
+  <div id="mapTitle">EMBER CIRCUIT</div>
+  <canvas id="minimap" width="200" height="132"></canvas>
+</div>
+
+<div id="banner" class="hud hidden">
+  <div id="bannerText"></div>
+  <div id="lights" class="hidden">
+    <div class="light" id="light0"></div>
+    <div class="light" id="light1"></div>
+    <div class="light" id="light2"></div>
+  </div>
+  <div id="bannerSub"></div>
+</div>
+
+<div id="hint" class="hud">
+  <b>↑/W</b> accelerate &nbsp; <b>↓/S</b> brake &nbsp; <b>←→/AD</b> steer &nbsp; <b>SPACE</b> drift<br>
+  <b>P</b> pause &nbsp; <b>M</b> sound &nbsp; <b>R</b> restart<br>
+  <span id="muteBtn">SOUND: ON</span>
+</div>
+
+<div id="menu">
+  <div id="menuCard">
+    <h1>EMBER <span>CIRCUIT</span></h1>
+    <h2>VOLCANIC GRAND PRIX &middot; 3 LAPS &middot; 6 RACERS</h2>
+    <div class="secLabel">CHOOSE YOUR TRACK</div>
+    <div class="pickRow" id="trackRow"></div>
+    <div class="secLabel">CHOOSE YOUR CAR</div>
+    <div class="pickRow" id="carRow"></div>
+    <button id="startBtn">START RACE</button>
+    <div id="controls">
+      <b>↑ / W</b> accelerate &nbsp; <b>↓ / S</b> brake &amp; reverse &nbsp; <b>← → / A D</b> steer<br>
+      <b>SPACE</b> handbrake drift &nbsp; <b>Boost pads</b> launch you forward &nbsp; Stay on the asphalt — the ash slows you down.<br>
+      First across the finish line after <b>3 laps</b> wins. Brake early, drift the hairpins, mind the pack.
+    </div>
+  </div>
+</div>
+
+<div id="results">
+  <div id="resultsCard">
+    <div id="resultsTitle">RACE OVER</div>
+    <div id="resultsSub"></div>
+    <div id="standings"></div>
+    <button id="againBtn">RACE AGAIN</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
